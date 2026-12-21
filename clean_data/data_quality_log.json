@@ -1,0 +1,36 @@
+{
+  "before_rows": 340249,
+  "issues": [
+    {
+      "issue": "City name inconsistency",
+      "rows_affected": 102359,
+      "fix": "Stripped whitespace and mapped 13 raw spelling/case/whitespace variants to 4 canonical cities (Bengaluru, Mumbai, Gurugram, Hyderabad)",
+      "note": ""
+    },
+    {
+      "issue": "Mixed UTC/IST timestamps",
+      "rows_affected": 102224,
+      "fix": "legacy_pos rows (suffix 'Z', true UTC) converted to IST via Asia/Kolkata (+5:30); app rows (naive) were already IST, parsed as-is. All timestamps now in a single created_at_ist column. Critical for correctly defining the 00:00-04:00 IST night window.",
+      "note": "app rows left as-is: 238025"
+    },
+    {
+      "issue": "Duplicate orders (dual-system logging)",
+      "rows_affected": 7404,
+      "fix": "3702 order_ids were logged by both legacy_pos and app; kept one row per order_id (preferring the app/IST-native record), dropping 3702 redundant rows.",
+      "note": ""
+    },
+    {
+      "issue": "Refunds stored as negative GMV rows",
+      "rows_affected": 10005,
+      "fix": "Flagged via is_refund boolean + refund_amount column (kept negative GMV rows intact for net-revenue calc, rather than deleting, since refunds are real economic events)",
+      "note": ""
+    },
+    {
+      "issue": "Test orders (QA account)",
+      "rows_affected": 900,
+      "fix": "Removed all rows with is_test=True (customer_id='C_TEST_QA', gmv=1.0) before any analysis.",
+      "note": ""
+    }
+  ],
+  "after_rows": 335647
+}
