@@ -1,14 +1,11 @@
-# Zippto Night Owl — Data Analyst (Gen AI) Round 2
+# Zippto Night Owl dataset (v1.1)
 
-Analysis of whether Zippto's midnight-4AM delivery window is margin-positive,
-and whether the free-delivery experiment builds a lasting habit.
+India AI Open, Round 2, Data Analyst (Build).
 
-## Repo structure
-- `sql/` — cleaning & analysis scripts (run in order)
-- `clean_data/` — cleaned outputs + data quality log
-- `report/` — CFO memo, written answers, AI judgment notes
-- `dashboard/` — dashboard source (if Streamlit) / link (if Looker Studio)
+- `orders.csv`: about 340,000 raw order rows over 16 weeks (from 3 August 2026), with promo codes, delivery fees, promised and delivered minutes, refunds (negative rows, status REFUNDED) and real-world mess: duplicates, city spellings, UTC and IST timestamps mixed (`source_system`), test orders.
+- `customers.csv`, `stores.csv`, `riders.csv`: dimensions.
+- `experiment_assignment.csv`: each customer's group (`free_delivery` or `control`) for the night free-delivery experiment.
+- `cost_sheet.json`, `cost_rider_by_hour.csv`: margin, packaging, night store and rider costs.
+- `questions.md`: the 12 business questions and the definitions to use.
 
-## Progress log
-- **Day 1 (21 Dec):** Data quality cleaning complete (M1) — see `clean_data/data_quality_log.json`
-- **Day 2 (21 Dec):** Unit economics complete (M2) — see `clean_data/margin_summary.csv`. Night orders are margin-negative (-₹94/order avg) across all 4 cities, driven mainly by fixed night-store cost spread over low volume. Losses shrink with scale (week 40+ ramp) but plateau around -₹35-40/order, not breakeven.
+v1.1 adds `questions.md` and this README. The data files are unchanged from v1.
