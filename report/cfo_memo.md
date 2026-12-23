@@ -41,6 +41,15 @@ week 8, and it comes at a direct margin cost (waived delivery fee).
 Scaling a promo whose effect has already decayed to zero is not a
 defensible growth bet.
 
+## Bonus finding: night delivery may be substituting, not adding, demand
+Night users place statistically significantly *fewer* daytime orders on
+average than non-night users (3.44 vs 3.97/user since launch,
+p<0.00001), and 13.7% of night users order exclusively at night. This
+suggests a meaningful share of night volume is cannibalized daytime
+demand, not pure incremental growth — the true upside of the channel is
+likely smaller than the raw night-order count implies. (See
+`report/bonus_night_day_habit.md`.)
+
 ## Risks / what could be wrong here
 - **Tenure imbalance** between experiment groups was statistically
   significant (p=0.009) though practically tiny (3 days out of ~255) —
