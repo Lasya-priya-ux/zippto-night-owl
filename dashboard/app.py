@@ -1,0 +1,128 @@
+"""
+Zippto Night Owl Dashboard
+Run locally: streamlit run dashboard/app.py
+Deployed via Streamlit Community Cloud (see README for steps).
+"""
+import streamlit as st
+import pandas as pd
+import numpy as np
+import plotly.express as px
+
+st.set_page_config(page_title="Zippto Night Owl Dashboard", layout="wide")
+
+LAUNCH = pd.Timestamp("2026-09-28")
+
+
+@st.cache_data
+def load_data():
+    df = pd.read_parquet("clean_data/orders_with_margin.parquet")
+    df["created_at_ist"] = pd.to_datetime(df["created_at_ist"])
+    df["week"] = df["created_at_ist"].dt.isocalendar().week.astype(int)
+    df["week_since_launch"] = np.where(
+        df["created_at_ist"] >= LAUNCH,
+        ((df["created_at_ist"] - LAUNCH).dt.days // 7) + 1,
+        np.nan,
+    )
+
+    exp = pd.read_csv("reference_data/experiment_assignment.csv")
+    df = df.merge(exp[["customer_id", "experiment_group"]], on="customer_id", how="left")
+    df["experiment_group"] = df["experiment_group"].fillna("not assigned")
+    return df
+
+
+df = load_data()
+delivered = df[df["status"] == "DELIVERED"].copy()
+
+st.title("🌙 Zippto Night Owl — Is midnight delivery worth it?")
+st.caption("Data Analyst (Gen AI) · India AI Open Round 2")
+
+# ---------------- Sidebar filters ----------------
+st.sidebar.header("Filters")
+cities = st.sidebar.multiselect("City", sorted(delivered["city"].unique()), default=sorted(delivered["city"].unique()))
+hour_bands = st.sidebar.multiselect("Hour band", ["Day", "Night (12-4am)"], default=["Day", "Night (12-4am)"])
+weeks = sorted(delivered["week"].dropna().unique())
+week_range = st.sidebar.select_slider("Week (of 16)", options=weeks, value=(weeks[0], weeks[-1]))
+exp_groups = st.sidebar.multiselect(
+    "Experiment group", ["free_delivery", "control", "not assigned"],
+    default=["free_delivery", "control", "not assigned"],
+)
+
+mask = (
+    delivered["city"].isin(cities)
+    & delivered["hour_band"].isin(hour_bands)
+    & delivered["week"].between(week_range[0], week_range[1])
+    & delivered["experiment_group"].isin(exp_groups)
+)
+f = delivered[mask]
+
+# ---------------- Top metrics ----------------
+col1, col2, col3, col4, col5 = st.columns(5)
+col1.metric("Orders", f"{len(f):,}")
+col2.metric("GMV", f"₹{f['gmv'].sum():,.0f}")
+col3.metric("AOV", f"₹{f['gmv'].mean():,.0f}" if len(f) else "—")
+col4.metric("Avg margin/order", f"₹{f['contribution_margin'].mean():,.1f}" if len(f) else "—")
+on_time = 100 * (f["delivered_minutes"] <= f["promised_minutes"]).mean() if len(f) else 0
+col5.metric("On-time %", f"{on_time:.1f}%")
+
+# repeat rate (customers with 2+ orders in filtered set)
+if len(f):
+    order_counts = f.groupby("customer_id").size()
+    repeat_rate = 100 * (order_counts >= 2).mean()
+else:
+    repeat_rate = 0
+st.caption(f"Repeat rate (2+ orders in current filter): **{repeat_rate:.1f}%** of {f['customer_id'].nunique():,} customers")
+
+st.divider()
+
+# ---------------- Charts ----------------
+c1, c2 = st.columns(2)
+
+with c1:
+    st.subheader("Orders & margin by hour band × city")
+    agg = f.groupby(["city", "hour_band"]).agg(
+        orders=("order_id", "count"), avg_margin=("contribution_margin", "mean")
+    ).reset_index()
+    fig = px.bar(agg, x="city", y="orders", color="hour_band", barmode="group",
+                 title="Order volume")
+    st.plotly_chart(fig, use_container_width=True)
+
+with c2:
+    st.subheader("Avg contribution margin/order by hour band × city")
+    fig2 = px.bar(agg, x="city", y="avg_margin", color="hour_band", barmode="group")
+    fig2.add_hline(y=0, line_dash="dash", line_color="red")
+    st.plotly_chart(fig2, use_container_width=True)
+
+st.subheader("Weekly trend: orders & margin (night only)")
+night_weekly = f[f["hour_band"] == "Night (12-4am)"].groupby("week").agg(
+    orders=("order_id", "count"), avg_margin=("contribution_margin", "mean")
+).reset_index()
+if len(night_weekly):
+    fig3 = px.line(night_weekly, x="week", y="orders", markers=True, title="Night orders per week")
+    st.plotly_chart(fig3, use_container_width=True)
+    fig4 = px.line(night_weekly, x="week", y="avg_margin", markers=True, title="Night avg margin/order per week")
+    fig4.add_hline(y=0, line_dash="dash", line_color="red")
+    st.plotly_chart(fig4, use_container_width=True)
+else:
+    st.info("No night orders in current filter selection.")
+
+# ---------------- Experiment view ----------------
+st.subheader("Experiment: free delivery vs control (night orders, since launch)")
+exp_f = f[(f["hour_band"] == "Night (12-4am)") & (f["created_at_ist"] >= LAUNCH) & (f["experiment_group"].isin(["free_delivery", "control"]))]
+if len(exp_f):
+    exp_agg = exp_f.groupby(["week_since_launch", "experiment_group"]).size().reset_index(name="orders")
+    fig5 = px.line(exp_agg, x="week_since_launch", y="orders", color="experiment_group", markers=True,
+                   title="Night orders per week since launch, by experiment group")
+    st.plotly_chart(fig5, use_container_width=True)
+else:
+    st.info("No experiment data in current filter selection.")
+
+# ---------------- Drill-down table ----------------
+st.subheader("Drill-down: raw order rows")
+st.dataframe(
+    f[["order_id", "city", "created_at_ist", "hour_band", "gmv", "contribution_margin",
+       "experiment_group", "status", "delivered_minutes", "promised_minutes"]]
+    .sort_values("created_at_ist", ascending=False)
+    .head(500),
+    use_container_width=True,
+)
+st.caption("Showing most recent 500 of {:,} filtered rows.".format(len(f)))
