@@ -1,11 +1,16 @@
-# Zippto Night Owl dataset (v1.1)
+# Zippto Night Owl — Data Analyst (Gen AI) Round 2
 
-India AI Open, Round 2, Data Analyst (Build).
+Analysis of whether Zippto's midnight-4AM delivery window is margin-positive,
+and whether the free-delivery experiment builds a lasting habit.
 
-- `orders.csv`: about 340,000 raw order rows over 16 weeks (from 3 August 2026), with promo codes, delivery fees, promised and delivered minutes, refunds (negative rows, status REFUNDED) and real-world mess: duplicates, city spellings, UTC and IST timestamps mixed (`source_system`), test orders.
-- `customers.csv`, `stores.csv`, `riders.csv`: dimensions.
-- `experiment_assignment.csv`: each customer's group (`free_delivery` or `control`) for the night free-delivery experiment.
-- `cost_sheet.json`, `cost_rider_by_hour.csv`: margin, packaging, night store and rider costs.
-- `questions.md`: the 12 business questions and the definitions to use.
+## Repo structure
+- `sql/` — cleaning & analysis scripts (run in order)
+- `clean_data/` — cleaned outputs + data quality log
+- `report/` — CFO memo, written answers, AI judgment notes
+- `dashboard/` — dashboard source (if Streamlit) / link (if Looker Studio)
 
-v1.1 adds `questions.md` and this README. The data files are unchanged from v1.
+## Progress log
+- **Day 1 (21 Dec):** Data quality cleaning complete (M1) — see `clean_data/data_quality_log.json`
+- **Day 2 (21 Dec):** Unit economics complete (M2) — see `clean_data/margin_summary.csv`. Night orders are margin-negative (-₹94/order avg) across all 4 cities, driven mainly by fixed night-store cost spread over low volume. Losses shrink with scale (week 40+ ramp) but plateau around -₹35-40/order, not breakeven.
+- **Day 3 (22 Dec):** 12 business questions answered (M3) — see `report/answer_table.md`. Key new findings: night on-time% is *higher* than day (80.3% vs 66.6%), night refund rate is 2x day's (3.7% vs 1.7%), free-delivery experiment shows +14.9% lift in night orders/user, Hyderabad is the worst-performing city at night.
+- **Day 4 (22 Dec):** Experiment readout complete (M4) — see `report/experiment_readout.md`. Randomization confirmed sound (pre-period behavior balanced). Free delivery does NOT increase conversion (not significant) but DOES increase frequency among existing night users (+14.9%, p<0.00001) — however this lift decays from +36.6% in week 1 to ~0% by week 8 (significant novelty effect, p=0.002). Free-delivery group earns lower margin/order due to waived fee.
