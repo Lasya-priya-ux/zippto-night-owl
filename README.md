@@ -16,3 +16,6 @@ and whether the free-delivery experiment builds a lasting habit.
 - **Day 4 (22 Dec):** Experiment readout complete (M4) — see `report/experiment_readout.md`. Randomization confirmed sound (pre-period behavior balanced). Free delivery does NOT increase conversion (not significant) but DOES increase frequency among existing night users (+14.9%, p<0.00001) — however this lift decays from +36.6% in week 1 to ~0% by week 8 (significant novelty effect, p=0.002). Free-delivery group earns lower margin/order due to waived fee.
 - **Day 5 (23 Dec):** Dashboard (M5), CFO memo (M6), AI judgment (M7) complete. Dashboard: `dashboard/app.py` (Streamlit). Memo: `report/cfo_memo.md`. AI judgment: `report/ai_judgment.md`.
 - **Bonus:** Night-vs-day habit analysis (`report/bonus_night_day_habit.md`) — night users order FEWER daytime orders on average (3.44 vs 3.97, p<0.00001), and 13.7% order exclusively at night, suggesting night delivery partly substitutes rather than adds demand. Folded into the CFO memo.
+
+## Report
+Full consolidated report (all sections, M1-M7 + bonus): `report/MASTER_REPORT.pdf`
