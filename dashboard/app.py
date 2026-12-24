@@ -143,6 +143,96 @@ try:
 except FileNotFoundError:
     st.info("Forecast data not found - run sql/07_bonus_forecast.py first.")
 
+# ---------------- Bonus: Ask the data ----------------
+st.subheader("Bonus: Ask the data")
+st.caption("Try: 'margin in Mumbai at night', 'refund rate during the day', "
+           "'on-time % in Hyderabad', 'orders in Bengaluru since launch'")
+
+ASK_METRICS = {
+    "margin": ("contribution_margin", "mean", "Avg contribution margin/order"),
+    "gmv": ("gmv", "mean", "Avg GMV/order"),
+    "orders": ("order_id", "count", "Orders"),
+    "on-time": ("_on_time", "mean_pct", "On-time %"),
+    "ontime": ("_on_time", "mean_pct", "On-time %"),
+    "refund": ("_is_refund", "mean_pct", "Refund rate (% of orders)"),
+    "repeat": (None, "repeat", "Repeat rate"),
+}
+CITY_NAMES = ["bengaluru", "mumbai", "gurugram", "hyderabad", "gurgaon", "bangalore"]
+CITY_MAP = {"bangalore": "Bengaluru", "gurgaon": "Gurugram"}
+
+
+def answer_question(q, full_data):
+    """full_data should include ALL statuses (DELIVERED, REFUNDED, CANCELLED),
+    so refund-rate questions have refund rows to count. Other metrics
+    (margin, GMV, orders, on-time, repeat) restrict to DELIVERED internally,
+    since those only make sense for completed orders."""
+    ql = q.lower()
+    is_refund_question = "refund" in ql
+
+    d = full_data if is_refund_question else full_data[full_data["status"] == "DELIVERED"]
+    d = d.copy()
+
+    # hour band
+    if "night" in ql:
+        d = d[d["hour_band"] == "Night (12-4am)"]
+        band_txt = "at night"
+    elif "day" in ql and "today" not in ql:
+        d = d[d["hour_band"] == "Day"]
+        band_txt = "during the day"
+    else:
+        band_txt = "overall"
+
+    # since launch
+    if "since launch" in ql or "launch" in ql:
+        d = d[d["created_at_ist"] >= LAUNCH]
+        launch_txt = " since launch"
+    else:
+        launch_txt = ""
+
+    # city
+    found_city = None
+    for name in CITY_NAMES:
+        if name in ql:
+            found_city = CITY_MAP.get(name, name.capitalize())
+            d = d[d["city"] == found_city]
+            break
+    city_txt = f" in {found_city}" if found_city else ""
+
+    if len(d) == 0:
+        return "No matching orders found for that filter combination."
+
+    # metric
+    for key, (col, agg, label) in ASK_METRICS.items():
+        if key in ql:
+            if agg == "mean":
+                val = d[col].mean()
+                return f"**{label}{city_txt}, {band_txt}{launch_txt}:** Rs {val:,.1f} (n={len(d):,} orders)"
+            elif agg == "count":
+                return f"**{label}{city_txt}, {band_txt}{launch_txt}:** {len(d):,}"
+            elif agg == "mean_pct":
+                if col == "_on_time":
+                    val = 100 * (d["delivered_minutes"] <= d["promised_minutes"]).mean()
+                elif col == "_is_refund":
+                    gross_gmv = d.loc[d["status"] == "DELIVERED", "gmv"].sum()
+                    refunded_gmv = -d.loc[d["status"] == "REFUNDED", "gmv"].sum()
+                    val = 100 * refunded_gmv / gross_gmv if gross_gmv else 0
+                    return (f"**{label}{city_txt}, {band_txt}{launch_txt}:** {val:.1f}% "
+                            f"(refunded GMV as % of gross GMV, n={len(d):,} orders)")
+                return f"**{label}{city_txt}, {band_txt}{launch_txt}:** {val:.1f}% (n={len(d):,} orders)"
+            elif agg == "repeat":
+                counts = d.groupby("customer_id").size()
+                val = 100 * (counts >= 2).mean()
+                return f"**{label}{city_txt}, {band_txt}{launch_txt}:** {val:.1f}% of {d['customer_id'].nunique():,} customers"
+
+    return ("I couldn't find a metric keyword I recognize. Try one of: margin, GMV, "
+            "orders, on-time, refund, repeat rate - optionally with a city name, "
+            "'night'/'day', and 'since launch'.")
+
+
+user_q = st.text_input("Ask a question about the data:", key="ask_data_input")
+if user_q:
+    st.markdown(answer_question(user_q, df))
+
 # ---------------- Drill-down table ----------------
 st.subheader("Drill-down: raw order rows")
 st.dataframe(
