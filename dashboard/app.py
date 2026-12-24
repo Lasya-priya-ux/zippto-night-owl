@@ -116,6 +116,33 @@ if len(exp_f):
 else:
     st.info("No experiment data in current filter selection.")
 
+# ---------------- Bonus: 4-week forecast ----------------
+st.subheader("Bonus: 4-week night demand forecast")
+try:
+    hist = delivered[delivered["hour_band"] == "Night (12-4am)"].copy()
+    hist = hist[hist["created_at_ist"] >= LAUNCH]
+    hist["week_num"] = ((hist["created_at_ist"] - LAUNCH).dt.days // 7) + 1
+    hist_weekly = hist.groupby("week_num").size().reset_index(name="orders")
+    hist_weekly["type"] = "Observed"
+
+    fcst = pd.read_csv("clean_data/night_demand_forecast.csv")
+    fcst_plot = fcst.rename(columns={"forecast_orders": "orders"})[["week_num", "orders"]]
+    fcst_plot["type"] = "Forecast"
+
+    combined = pd.concat([hist_weekly[["week_num", "orders", "type"]], fcst_plot])
+    fig6 = px.line(combined, x="week_num", y="orders", color="type", markers=True,
+                   title="Night orders/week: observed (8wk) + 4-week forecast")
+    # add CI band for forecast
+    fig6.add_scatter(x=fcst["week_num"], y=fcst["ci_high"], mode="lines", line=dict(width=0),
+                      showlegend=False, hoverinfo="skip")
+    fig6.add_scatter(x=fcst["week_num"], y=fcst["ci_low"], mode="lines", line=dict(width=0),
+                      fill="tonexty", fillcolor="rgba(255,165,0,0.2)", name="95% interval")
+    st.plotly_chart(fig6, use_container_width=True)
+    st.caption("Linear trend on 8 clean post-launch weeks (pre-launch weeks excluded - "
+               "see report for why). Mild but significant declining trend (p=0.007).")
+except FileNotFoundError:
+    st.info("Forecast data not found - run sql/07_bonus_forecast.py first.")
+
 # ---------------- Drill-down table ----------------
 st.subheader("Drill-down: raw order rows")
 st.dataframe(

@@ -1,24 +1,25 @@
 ---
 title: "Zippto Night Owl: Is Midnight Delivery Worth It?"
-author: "Lasya Priya Challapalli — India AI Open Round 2, Data Analyst (Gen AI)"
+author: "Lasya Priya Challapalli - India AI Open Round 2, Data Analyst (Gen AI)"
 ---
 
 # Zippto Night Owl: Is Midnight Delivery Worth It?
 
-**India AI Open Round 2 — Data Analyst (Gen AI), Build**
+**India AI Open Round 2 - Data Analyst (Gen AI), Build**
 **Submitted by:** Lasya Priya Challapalli
 **Repo:** https://github.com/Lasya-priya-ux/zippto-night-owl
 **Live dashboard:** https://zippto-night-owl-r8wzewmr5vknxtaxjvrhxu.streamlit.app
 
 ## What I built, in 3 lines
-I cleaned 340K raw orders (fixing 5 planted data issues), built a full
-contribution-margin waterfall to test whether night delivery is
-profitable, answered the 12 required business questions with DuckDB
-SQL, ran a rigorous experiment readout on the free-delivery test
-(including a randomization check and novelty-decay analysis), and
-shipped a live filterable Streamlit dashboard plus a one-page CFO memo
-recommending we keep night delivery but fix its cost structure and
-drop the free-delivery promo.
+I cleaned 340K raw orders (fixing 6 planted data issues, including one
+found after a first pass - see M7), built a full contribution-margin
+waterfall to test whether night delivery is profitable, answered the
+12 required business questions with DuckDB SQL, ran a rigorous
+experiment readout on the free-delivery test (including a
+randomization check and novelty-decay analysis), and shipped a live
+filterable Streamlit dashboard plus a one-page CFO memo recommending
+we keep night delivery but fix its cost structure and drop the
+free-delivery promo.
 
 ---
 
@@ -32,6 +33,7 @@ Starting rows: **340,249**. After cleaning: **335,647**.
 | Mixed UTC/IST timestamps | 102,224 | legacy_pos rows (suffix 'Z', true UTC) converted to IST via Asia/Kolkata (+5:30); app rows (naive) were already IST, parsed as-is. All timestamps now in a single created_at_ist column. Critical for correctly defining the 00:00-04:00 IST night window. (app rows left as-is: 238025) |
 | Duplicate orders (dual-system logging) | 7,404 | 3702 order_ids were logged by both legacy_pos and app; kept one row per order_id (preferring the app/IST-native record), dropping 3702 redundant rows. |
 | Refunds stored as negative GMV rows | 10,005 | Flagged via is_refund boolean + refund_amount column (kept negative GMV rows intact for net-revenue calc, rather than deleting, since refunds are real economic events) |
+| Refund timestamp mismatch (+6h processing delay) | 10,005 | Refund rows (order_id suffix '-R') were timestamped at refund-processing time, exactly +6h after the original order - misclassifying 43% of refunds into the wrong night/day bucket. Reattributed created_at_ist (and city) to the ORIGINAL order's values for analysis; refund's own processing time kept in refund_processed_at_ist. |
 | Test orders (QA account) | 900 | Removed all rows with is_test=True (customer_id='C_TEST_QA', gmv=1.0) before any analysis. |
 
 
@@ -41,21 +43,22 @@ Starting rows: **340,249**. After cleaning: **335,647**.
 
 **Question: Are night orders margin-positive? No.**
 
-Night orders lose money overall, averaging **-Rs 94/order** across the
-full 16-week dataset, vs **+Rs 85.5/order** for daytime orders. The loss
-is driven primarily by the fixed night-store cost (Rs 2,300/store/night)
-being spread across too few orders, not by rider pay or packaging.
+Night orders lose money overall, averaging **-Rs 32.6/order** across
+the full 16-week dataset, vs **+Rs 82.3/order** for daytime orders. The
+loss is driven primarily by the fixed night-store cost (Rs 2,300/store/
+night) being spread across too few orders, not by rider pay or
+packaging.
 
-| Hour band | Avg rider cost | Avg packaging | Avg night-store cost | Avg net revenue | **Avg contribution margin** |
-|---|---|---|---|---|---|
-| Day | Rs 34.0 | Rs 6.8 | Rs 0 | Rs 126.3 | **+Rs 85.5** |
-| Night (12-4am) | Rs 55.8 | Rs 6.7 | Rs 98.6 | Rs 66.9 | **-Rs 94.3** |
+| Hour band | Avg contribution margin/order | Total orders |
+|---|---|---|
+| Day | **+Rs 82.3** | 303,694 |
+| Night (12-4am) | **-Rs 32.6** | 31,953 |
 
-Losses shrank sharply once night volume scaled up around week 9 of the
-observed period (from ~-Rs 1,300/order at low volume to ~-Rs 35-40/order
-at higher volume), but then **plateaued** rather than continuing to
-improve — this is a structural cost-allocation problem, not a
-ramp-up problem that will fix itself with time.
+Night delivery launched at close to full volume from day one
+(~4,000 orders/week), and margin per order has stayed in a stable band
+of roughly -Rs 28 to -Rs 35 every week since launch, with no improving
+or worsening trend. (See M7 for a data issue that initially made this
+look like a ramp-up pattern, and how it was corrected.)
 
 (Full script: `sql/02_unit_economics.py`; full summary table:
 `clean_data/margin_summary.csv`)
@@ -104,10 +107,10 @@ ramp-up problem that will fix itself with time.
 
 | city      |     net_gmv |   rank |
 |:----------|------------:|-------:|
-| Bengaluru | 3.21199e+07 |      1 |
-| Mumbai    | 2.9161e+07  |      2 |
-| Gurugram  | 1.70139e+07 |      3 |
-| Hyderabad | 1.6813e+07  |      4 |
+| Bengaluru | 3.21238e+07 |      1 |
+| Mumbai    | 2.9164e+07  |      2 |
+| Gurugram  | 1.70174e+07 |      3 |
+| Hyderabad | 1.68159e+07 |      4 |
 
 ---
 
@@ -267,8 +270,8 @@ See sql/03_business_questions.py Q7 block
 
 | band   |   refund_rate_pct |
 |:-------|------------------:|
-| Day    |           1.66003 |
-| Night  |           3.70952 |
+| Day    |           1.8104  |
+| Night  |           2.71875 |
 
 ---
 
@@ -441,20 +444,26 @@ turned off or redesigned.
 
 **1. Night orders are margin-negative, but the loss is structural, not
 operational.**
-Night orders lose ~Rs 23-94/order (varies by period/method; see unit
-economics) depending mainly on how thin volume is spread over the fixed
-Rs 2,300/store/night cost. Rider pay and packaging are a smaller factor.
-Crucially, operational quality at night is *good*: on-time delivery is
-actually **higher** at night (80.3%) than during the day (66.6%). This
-is a volume/cost-allocation problem, not a broken channel.
+Night orders lose ~Rs 23-33/order on average (the exact figure depends on
+the cost-allocation method used; see unit economics), driven mainly by
+how thin volume is spread over the fixed Rs 2,300/store/night cost.
+Rider pay and packaging are a smaller factor. Crucially, operational
+quality at night is *good*: on-time delivery is actually **higher** at
+night (80.3%) than during the day (66.6%). This is a volume/cost-
+allocation problem, not a broken channel.
 
-**2. Losses shrank sharply with scale but then plateaued — they are not
-on track to reach breakeven on their own.**
-When night volume jumped ~20x around week 9 of the pilot (likely a
-marketing push), average loss per order fell from ~Rs 1,300 to ~Rs 35-40
-and has stayed flat there for 8 straight weeks. Time alone will not
-close this gap; it needs either more night volume per store, fewer
-night-enabled stores per city, or a cost/pricing change.
+**2. The loss has been stable since launch — this is not a ramp-up
+problem that will fix itself with time.**
+Night delivery launched at close to full volume (~4,000 orders/week)
+from day one, and average margin per order has stayed in a tight,
+stable band of roughly -Rs 28 to -Rs 35 every single week since launch,
+with no improving or worsening trend. (An earlier internal pass
+mistakenly read a ramp-up and improvement pattern into the data before
+launch; that was traced to a data issue — see Risks — and does not
+hold up once corrected.) The practical implication is the same either
+way: this loss will not close on its own with more time, and needs a
+deliberate structural fix (more night volume per store, fewer
+night-enabled stores per city, or a cost/pricing change).
 
 **3. The free-delivery experiment does not justify scaling as a growth
 lever.**
@@ -476,6 +485,20 @@ likely smaller than the raw night-order count implies. (See
 `report/bonus_night_day_habit.md`.)
 
 ## Risks / what could be wrong here
+- **A data quality issue we found and fixed mid-analysis materially
+  changed our numbers, and could still be hiding smaller effects.**
+  Every refund row was timestamped at refund-*processing* time (exactly
+  +6h after the original order), not order-placement time. Using the
+  refund's own timestamp to bucket it into night/day misclassified 43%
+  of refunds - this made an early period look like a volatile, loss-
+  heavy "ramp-up" in night delivery that never actually happened (it
+  was daytime refunds being misfiled as night events before night
+  delivery had even launched). After reattributing refunds to their
+  original order's time, overall night margin moved from -Rs 94/order to
+  -Rs 33/order, and the refund-rate gap (night vs day) shrank from ~2x to
+  ~1.5x. We re-ran the full pipeline after catching this, but it is a
+  reminder that other subtle timestamp/attribution issues could still
+  be lurking in ways we haven't tested for.
 - **Tenure imbalance** between experiment groups was statistically
   significant (p=0.009) though practically tiny (3 days out of ~255) —
   with 42,000 users, trivial differences can look "significant"; this
@@ -539,6 +562,25 @@ likely smaller than the raw night-order count implies. (See
   conclusion, since a declining trend driven by one noisy week would
   have been a false read.
 
+## A data issue found after initial submission (and the fix)
+While building the bonus forecast on Day 6, exploring the data further
+turned up something our Day 1 cleaning missed: every refund row's
+order_id carried a "-R" suffix, and its timestamp was exactly +6 hours
+after the original order's timestamp (a refund-processing delay). Our
+original cleaning script used each row's own timestamp to decide
+night-vs-day, which misclassified 43% of refund rows - and had made an
+early "ramp-up" period in night delivery look real in our Day 2 margin
+analysis, when it was actually daytime refunds misfiled as night events
+before night delivery had even launched. We re-attributed each refund
+to its original order's timestamp and city, re-ran the full pipeline,
+and updated the CFO memo and answer table accordingly (overall night
+margin moved from -Rs 94/order to -Rs 33/order; the night-vs-day refund
+rate gap shrank from ~2x to ~1.5x). The core conclusion - night orders
+are margin-negative - did not change, but the magnitude and the "ramp-
+up" narrative did. This is exactly the kind of mistake that's easy to
+miss on a first pass and only surfaces when you keep poking at the data
+from a different angle.
+
 ## One place AI was wrong (and how I caught it)
 AI's first pass at the refund handling in the Day 1 cleaning script
 treated negative-GMV REFUNDED rows as candidates for exclusion (as if
@@ -554,7 +596,7 @@ instead of deleting them.
 
 ---
 
-# Bonus: Night vs. Day Ordering Habit
+# Bonus 1: Night vs. Day Ordering Habit
 
 # Bonus: Do night users order more during the day too?
 

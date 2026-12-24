@@ -26,6 +26,12 @@
       "note": ""
     },
     {
+      "issue": "Refund timestamp mismatch (+6h processing delay)",
+      "rows_affected": 10005,
+      "fix": "Refund rows (order_id suffix '-R') were timestamped at refund-processing time, exactly +6h after the original order - misclassifying 43% of refunds into the wrong night/day bucket. Reattributed created_at_ist (and city) to the ORIGINAL order's values for analysis; refund's own processing time kept in refund_processed_at_ist.",
+      "note": ""
+    },
+    {
       "issue": "Test orders (QA account)",
       "rows_affected": 900,
       "fix": "Removed all rows with is_test=True (customer_id='C_TEST_QA', gmv=1.0) before any analysis.",

@@ -120,6 +120,42 @@ def main():
     )
 
     # ------------------------------------------------------------------
+    # ISSUE 5b: Refund rows carry a refund-processing timestamp, not the
+    # original order's timestamp. Every refund row's order_id is the
+    # base order's id + "-R" suffix, and its created_at is EXACTLY +6
+    # hours after the base order's created_at (a planted processing
+    # delay). Using the refund row's own timestamp to bucket it into
+    # night/day misclassifies 43% of refund rows (e.g. a 9:52pm "day"
+    # order refunded at 3:52am looks like a "night" event). Fix: for
+    # refund rows, overwrite created_at_ist with the ORIGINAL order's
+    # timestamp (and city) for analysis purposes, since the economic
+    # event (the order) happened then - the refund is a later
+    # accounting correction, not a new order. The refund's own
+    # processing time is kept in a separate column for reference.
+    # ------------------------------------------------------------------
+    is_refund_row = df["order_id"].str.endswith("-R")
+    n_refund_rows_affected = is_refund_row.sum()
+    df["refund_processed_at_ist"] = pd.NaT
+    df.loc[is_refund_row, "refund_processed_at_ist"] = df.loc[is_refund_row, "created_at_ist"]
+
+    base_lookup = df.loc[~is_refund_row].drop_duplicates(subset="order_id", keep="first").set_index("order_id")
+    base_ids = df.loc[is_refund_row, "order_id"].str.replace("-R", "", regex=False)
+    matched = base_ids.isin(base_lookup.index)
+    valid_idx = base_ids[matched].index  # original df index of matched refund rows
+    df.loc[valid_idx, "created_at_ist"] = base_ids[matched].map(base_lookup["created_at_ist"]).values
+    df.loc[valid_idx, "city_clean"] = base_ids[matched].map(base_lookup["city_clean"]).values
+
+    record(
+        "Refund timestamp mismatch (+6h processing delay)",
+        int(n_refund_rows_affected),
+        "Refund rows (order_id suffix '-R') were timestamped at refund-processing time, "
+        "exactly +6h after the original order - misclassifying 43% of refunds into the "
+        "wrong night/day bucket. Reattributed created_at_ist (and city) to the ORIGINAL "
+        "order's values for analysis; refund's own processing time kept in "
+        "refund_processed_at_ist.",
+    )
+
+    # ------------------------------------------------------------------
     # ISSUE 5: Test orders
     # ------------------------------------------------------------------
     n_test = df["is_test"].sum()

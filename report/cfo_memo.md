@@ -16,20 +16,26 @@ turned off or redesigned.
 
 **1. Night orders are margin-negative, but the loss is structural, not
 operational.**
-Night orders lose ~₹23-94/order (varies by period/method; see unit
-economics) depending mainly on how thin volume is spread over the fixed
-₹2,300/store/night cost. Rider pay and packaging are a smaller factor.
-Crucially, operational quality at night is *good*: on-time delivery is
-actually **higher** at night (80.3%) than during the day (66.6%). This
-is a volume/cost-allocation problem, not a broken channel.
+Night orders lose ~₹23-33/order on average (the exact figure depends on
+the cost-allocation method used; see unit economics), driven mainly by
+how thin volume is spread over the fixed ₹2,300/store/night cost.
+Rider pay and packaging are a smaller factor. Crucially, operational
+quality at night is *good*: on-time delivery is actually **higher** at
+night (80.3%) than during the day (66.6%). This is a volume/cost-
+allocation problem, not a broken channel.
 
-**2. Losses shrank sharply with scale but then plateaued — they are not
-on track to reach breakeven on their own.**
-When night volume jumped ~20x around week 9 of the pilot (likely a
-marketing push), average loss per order fell from ~₹1,300 to ~₹35-40
-and has stayed flat there for 8 straight weeks. Time alone will not
-close this gap; it needs either more night volume per store, fewer
-night-enabled stores per city, or a cost/pricing change.
+**2. The loss has been stable since launch — this is not a ramp-up
+problem that will fix itself with time.**
+Night delivery launched at close to full volume (~4,000 orders/week)
+from day one, and average margin per order has stayed in a tight,
+stable band of roughly -₹28 to -₹35 every single week since launch,
+with no improving or worsening trend. (An earlier internal pass
+mistakenly read a ramp-up and improvement pattern into the data before
+launch; that was traced to a data issue — see Risks — and does not
+hold up once corrected.) The practical implication is the same either
+way: this loss will not close on its own with more time, and needs a
+deliberate structural fix (more night volume per store, fewer
+night-enabled stores per city, or a cost/pricing change).
 
 **3. The free-delivery experiment does not justify scaling as a growth
 lever.**
@@ -51,6 +57,20 @@ likely smaller than the raw night-order count implies. (See
 `report/bonus_night_day_habit.md`.)
 
 ## Risks / what could be wrong here
+- **A data quality issue we found and fixed mid-analysis materially
+  changed our numbers, and could still be hiding smaller effects.**
+  Every refund row was timestamped at refund-*processing* time (exactly
+  +6h after the original order), not order-placement time. Using the
+  refund's own timestamp to bucket it into night/day misclassified 43%
+  of refunds - this made an early period look like a volatile, loss-
+  heavy "ramp-up" in night delivery that never actually happened (it
+  was daytime refunds being misfiled as night events before night
+  delivery had even launched). After reattributing refunds to their
+  original order's time, overall night margin moved from -₹94/order to
+  -₹33/order, and the refund-rate gap (night vs day) shrank from ~2x to
+  ~1.5x. We re-ran the full pipeline after catching this, but it is a
+  reminder that other subtle timestamp/attribution issues could still
+  be lurking in ways we haven't tested for.
 - **Tenure imbalance** between experiment groups was statistically
   significant (p=0.009) though practically tiny (3 days out of ~255) —
   with 42,000 users, trivial differences can look "significant"; this

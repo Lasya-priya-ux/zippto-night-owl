@@ -38,10 +38,10 @@
 
 | city      |     net_gmv |   rank |
 |:----------|------------:|-------:|
-| Bengaluru | 3.21199e+07 |      1 |
-| Mumbai    | 2.9161e+07  |      2 |
-| Gurugram  | 1.70139e+07 |      3 |
-| Hyderabad | 1.6813e+07  |      4 |
+| Bengaluru | 3.21238e+07 |      1 |
+| Mumbai    | 2.9164e+07  |      2 |
+| Gurugram  | 1.70174e+07 |      3 |
+| Hyderabad | 1.68159e+07 |      4 |
 
 ---
 
@@ -201,8 +201,8 @@ See sql/03_business_questions.py Q7 block
 
 | band   |   refund_rate_pct |
 |:-------|------------------:|
-| Day    |           1.66003 |
-| Night  |           3.70952 |
+| Day    |           1.8104  |
+| Night  |           2.71875 |
 
 ---
 

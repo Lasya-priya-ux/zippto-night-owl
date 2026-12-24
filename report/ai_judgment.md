@@ -30,6 +30,25 @@
   conclusion, since a declining trend driven by one noisy week would
   have been a false read.
 
+## A data issue found after initial submission (and the fix)
+While building the bonus forecast on Day 6, exploring the data further
+turned up something our Day 1 cleaning missed: every refund row's
+order_id carried a "-R" suffix, and its timestamp was exactly +6 hours
+after the original order's timestamp (a refund-processing delay). Our
+original cleaning script used each row's own timestamp to decide
+night-vs-day, which misclassified 43% of refund rows - and had made an
+early "ramp-up" period in night delivery look real in our Day 2 margin
+analysis, when it was actually daytime refunds misfiled as night events
+before night delivery had even launched. We re-attributed each refund
+to its original order's timestamp and city, re-ran the full pipeline,
+and updated the CFO memo and answer table accordingly (overall night
+margin moved from -Rs 94/order to -Rs 33/order; the night-vs-day refund
+rate gap shrank from ~2x to ~1.5x). The core conclusion - night orders
+are margin-negative - did not change, but the magnitude and the "ramp-
+up" narrative did. This is exactly the kind of mistake that's easy to
+miss on a first pass and only surfaces when you keep poking at the data
+from a different angle.
+
 ## One place AI was wrong (and how I caught it)
 AI's first pass at the refund handling in the Day 1 cleaning script
 treated negative-GMV REFUNDED rows as candidates for exclusion (as if
